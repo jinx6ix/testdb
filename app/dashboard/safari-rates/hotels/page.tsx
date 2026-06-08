@@ -20,6 +20,9 @@ export default function HotelsPage() {
   const [showRoomForm, setShowRoomForm] = useState<number|null>(null);
   const [roomForm, setRoomForm] = useState({ name: '', maxOccupancy: '2' });
   const [savingRoom, setSavingRoom] = useState(false);
+  const [showAddCounty, setShowAddCounty] = useState(false);
+  const [countyForm, setCountyForm] = useState({ name: '', region: '' });
+  const [savingCounty, setSavingCounty] = useState(false);
 
   async function load() {
     try {
@@ -114,6 +117,37 @@ export default function HotelsPage() {
     }
   }
 
+  async function saveCounty(e: React.FormEvent) {
+    e.preventDefault();
+    if (!countyForm.name.trim()) {
+      alert('Destination name is required');
+      return;
+    }
+    setSavingCounty(true);
+    try {
+      const res = await fetch('/api/safari-rates/counties', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: countyForm.name.trim(), region: countyForm.region.trim() || undefined }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to add destination' }));
+        throw new Error(err.error || 'Failed to add destination');
+      }
+      setShowAddCounty(false);
+      setCountyForm({ name: '', region: '' });
+      const cRes = await fetch('/api/safari-rates/counties');
+      if (cRes.ok) {
+        const c = await cRes.json();
+        setCounties(Array.isArray(c) ? c : []);
+      }
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setSavingCounty(false);
+    }
+  }
+
   async function toggleHotel(hotelId: number) {
     if (expandedHotel === hotelId) { setExpandedHotel(null); return; }
     setExpandedHotel(hotelId);
@@ -142,11 +176,28 @@ export default function HotelsPage() {
           <h2 className="font-semibold text-gray-800">Add Hotel / Camp</h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="label">Destination *</label>
-              <select required className="input" value={form.countyId} onChange={e=>setForm(f=>({...f,countyId:e.target.value}))}>
-                <option value="">— Select —</option>
-                {counties.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <div className="flex items-center justify-between">
+                <label className="label">Destination *</label>
+                {!showAddCounty && (
+                  <button type="button" onClick={() => setShowAddCounty(true)} className="text-orange-500 text-xs hover:underline font-medium mb-1">+ Add Destination</button>
+                )}
+              </div>
+              {showAddCounty ? (
+                <form onSubmit={saveCounty} className="flex gap-2 items-end">
+                  <input required className="input" value={countyForm.name} onChange={e => setCountyForm(f => ({ ...f, name: e.target.value }))} placeholder="Destination name" />
+                  <input className="input" value={countyForm.region} onChange={e => setCountyForm(f => ({ ...f, region: e.target.value }))} placeholder="Region (optional)" />
+                  <button type="submit" disabled={savingCounty} className="btn-primary text-sm py-1.5">{savingCounty ? '…' : 'Add'}</button>
+                  <button type="button" onClick={() => { setShowAddCounty(false); setCountyForm({ name: '', region: '' }); }} className="btn-secondary text-sm py-1.5">✕</button>
+                </form>
+              ) : (
+                <select required className="input" value={form.countyId} onChange={e => setForm(f => ({ ...f, countyId: e.target.value }))}>
+                  <option value="">— Select —</option>
+                  {counties.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              )}
+              {showAddCounty && (
+                <p className="text-xs text-gray-500 mt-1">Select a destination after adding</p>
+              )}
             </div>
             <div>
               <label className="label">Hotel / Camp Name *</label>
